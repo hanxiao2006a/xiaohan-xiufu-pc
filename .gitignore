@@ -1,0 +1,8 @@
+# 构建产物（CI 生成，不提交）
+bin/
+obj/
+dist/
+portable/
+installer/payload/
+*.user
+.vs/
