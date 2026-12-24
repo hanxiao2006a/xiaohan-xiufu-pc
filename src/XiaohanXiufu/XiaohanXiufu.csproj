@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>XiaohanXiufu</AssemblyName>
+    <RootNamespace>XiaohanXiufu</RootNamespace>
+    <!-- 产品名/版本：与 installer\xiaohan-xiufu.iss、AppInfo.cs 保持一致，升级时三处同步 -->
+    <Product>小韩电脑修复工具</Product>
+    <Company>韩晓寒</Company>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 默认以普通权限启动（检测无需管理员）；修复命令需要时在程序内一键以管理员身份重启 -->
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 读取 sfc/DISM 等中文 Windows 命令的 GBK 输出 -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="app.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
