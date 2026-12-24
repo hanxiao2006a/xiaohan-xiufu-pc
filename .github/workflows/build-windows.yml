@@ -1,0 +1,89 @@
+name: Build Windows (Setup + Portable)
+
+# 小韩电脑修复工具 PC 版构建：
+#   windows-latest 上 dotnet publish 自包含单文件 win-x64，
+#   Inno Setup 6 打包 Setup.exe 安装向导版，同时产出绿色版 zip（额外提供）。
+# 触发：手动 workflow_dispatch，或推送 v* 标签时自动构建并发布 Release。
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish (self-contained single file win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish src/XiaohanXiufu/XiaohanXiufu.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o installer/payload
+          if (-not (Test-Path "installer/payload/XiaohanXiufu.exe")) {
+            throw "Publish failed: XiaohanXiufu.exe not found"
+          }
+          Get-ChildItem installer/payload | Format-Table Name, Length
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Download ChineseSimplified language file
+        shell: pwsh
+        run: |
+          $url = "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl"
+          $dest = "C:\Program Files (x86)\Inno Setup 6\Languages\ChineseSimplified.isl"
+          Invoke-WebRequest -Uri $url -OutFile $dest
+          if (-not (Test-Path $dest)) { throw "ChineseSimplified.isl download failed" }
+
+      - name: Build Setup.exe with Inno Setup
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer/xiaohan-xiufu.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Make portable (green) zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          Copy-Item installer/payload/XiaohanXiufu.exe portable/
+          Copy-Item installer/使用说明.txt portable/
+          Compress-Archive -Path portable/* -DestinationPath dist/XiaohanXiufu-Portable-v1.0.0.zip -Force
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: XiaohanXiufu-v1.0.0
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish Release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 小韩电脑修复工具 ${{ github.ref_name }}
+          body: |
+            ## 更新内容说明
+            v1.0.0 首个正式版：一键快照（系统还原点+注册表/配置备份，首启引导，位置可选默认非桌面）、
+            电脑检测报告导出、一键修复（12 项真实命令）、C盘一键瘦身（分类扫描勾选清理、大文件只列不删）、
+            系统下载（微软官方页+SHA256 校验）、快捷键/帮助/分享/更新说明/开发者文档。
+            按钮视觉：8渐变流动+2流光边框+11扫光。
+            发布形式：Setup.exe 安装向导版（推荐）+ 绿色版 zip（额外）。
+          files: dist/*
